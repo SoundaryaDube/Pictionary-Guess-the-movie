@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pictionary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #3a0b47;
+    --gold: #f6b21a;
+    --pink: #e6397a;
+    --cream: #fff2d6;
+    --ink: #2a0733;
+    --display: "Rozha One", Georgia, serif;
+    --body: "Mukta", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--cream);
+    font-family: var(--body);
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; padding: 28px 18px 40px;
+  }
+  h1 { font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 7vw, 3.2rem); margin: 0; text-align: center; color: var(--gold); }
+  .sub { margin: 6px 0 22px; opacity: .85; text-align: center; }
+
+  .levels { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 26px; }
+  .levels button {
+    font: 600 1rem var(--body); color: var(--cream); background: transparent;
+    border: 2px solid var(--cream); border-radius: 999px; padding: 6px 18px; cursor: pointer;
+  }
+  .levels button[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
+
+  .scene { perspective: 1200px; width: min(88vw, 360px); aspect-ratio: 3 / 4; }
+  .card {
+    position: relative; width: 100%; height: 100%; border: 0; padding: 0; background: none;
+    transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3,.7,.2,1);
+    cursor: pointer; font: inherit; color: inherit;
+  }
+  .card.flipped { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 28px; text-align: center;
+  }
+  .front { background: var(--gold); color: var(--ink); outline: 3px dashed var(--ink); outline-offset: -16px; }
+  .front .q { font-family: var(--display); font-size: 7rem; line-height: 1; }
+  .front .hint { font-weight: 600; font-size: 1.1rem; margin-top: 10px; }
+  .back { background: var(--cream); color: var(--ink); transform: rotateY(180deg); outline: 3px solid var(--pink); outline-offset: -16px; }
+  .back .title { font-family: var(--display); font-size: clamp(1.8rem, 8vw, 2.5rem); line-height: 1.2; overflow-wrap: anywhere; }
+  .back .tag { margin-top: 16px; font-weight: 600; color: var(--pink); }
+  .card:focus-visible { outline: 3px solid var(--cream); outline-offset: 6px; border-radius: 14px; }
+
+  .controls { margin-top: 26px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .next {
+    font: 600 1.15rem var(--body); background: var(--pink); color: #fff; border: 0;
+    border-radius: 10px; padding: 12px 30px; cursor: pointer;
+  }
+  .next:disabled { opacity: .45; cursor: not-allowed; }
+  .count { opacity: .9; }
+  .reset { background: none; border: 0; color: var(--cream); text-decoration: underline; font: 400 .95rem var(--body); cursor: pointer; opacity: .8; }
+  .done { font-family: var(--display); font-size: 1.6rem; color: var(--gold); text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+</style>
+</head>
+<body>
+  <h1>Pictionary</h1>
+  <p class="sub">Tap the card to reveal the movie. No movie comes up twice.</p>
+
+  <div class="levels" id="levels" role="group" aria-label="Difficulty"></div>
+
+  <div class="scene">
+    <button class="card" id="card" aria-label="Reveal movie">
+      <div class="face front"><div class="q">?</div><div class="hint" id="hint">Tap to reveal</div></div>
+      <div class="face back"><div class="title" id="title"></div><div class="tag" id="tag"></div></div>
+    </button>
+  </div>
+
+  <div class="controls">
+    <button class="next" id="next">Next movie</button>
+    <div class="count" id="count" aria-live="polite"></div>
+    <button class="reset" id="reset">Start over</button>
+  </div>
+
+<script>
+const MOVIES = {
+  easy: ["3 Idiots", "Dangal", "Sholay", "Dilwale Dulhania Le Jayenge", "Chennai Express", "Kabhi Khushi Kabhie Gham", "Bajrangi Bhaijaan", "PK", "Zindagi Na Milegi Dobara", "Yeh Jawaani Hai Deewani", "Queen", "Jab We Met", "Bhool Bhulaiyaa", "Koi... Mil Gaya", "Om Shanti Om", "Kuch Kuch Hota Hai", "Munna Bhai M.B.B.S.", "Hera Pheri", "Welcome", "Housefull", "Taare Zameen Par", "Lagaan", "Gadar: Ek Prem Katha", "Drishyam", "Stree", "Andaz Apna Apna", "Chhichhore", "Sultan", "Barfi!", "Rockstar", "Mughal-E-Azam (1960)", "Pakeezah (1972)", "Mother India (1957)", "Guide (1965)", "Anand (1971)", "Amar Prem (1972)", "Bobby (1973)", "Deewaar (1975)", "Don (1978)", "Karz (1980)", "Silsila (1981)", "Satte Pe Satta (1982)", "Mr. India (1987)", "Qayamat Se Qayamat Tak (1988)", "Maine Pyar Kiya (1989)", "Chandni (1989)", "Aashiqui (1990)", "Jo Jeeta Wohi Sikandar (1992)", "Hum Aapke Hain Koun..! (1994)", "Raja Hindustani (1996)", "Border (1997)", "Pardes (1997)"],
+  medium: ["Matru Ki Bijlee Ka Mandola", "Ajab Prem Ki Ghazab Kahani", "Luv Shuv Tey Chicken Khurana", "Khosla Ka Ghosla", "Rocket Singh: Salesman of the Year", "Oye Lucky! Lucky Oye!", "Jaane Tu... Ya Jaane Na", "Mere Dad Ki Maruti", "Phas Gaye Re Obama", "Do Dooni Chaar", "Tanu Weds Manu", "Fukrey", "Bheja Fry", "Chup Chup Ke", "Ek Chalis Ki Last Local", "Johnny Gaddaar", "Mithya", "Manorama Six Feet Under", "Dor", "Aaja Nachle", "Detective Byomkesh Bakshy!", "Shor in the City", "Go Goa Gone", "Finding Fanny", "Stanley Ka Dabba", "Dasvidaniya", "Karam", "Ankhon Dekhi", "Udaan", "Hasee Toh Phasee", "Zwigato", "Miss Tanakpur Haazir Ho", "Pyaar Ka Punchnama", "Balwinder Singh Famous Ho Gaya", "Do Ladke Dono Kadke", "Paharganj", "Chhoti Si Baat (1976)", "Gol Maal (1979)", "Bawarchi (1972)", "Guddi (1971)", "Chupke Chupke (1975)", "Khatta Meetha (1978)", "Baton Baton Mein (1979)", "Naram Garam (1981)", "Angoor (1982)", "Jaane Bhi Do Yaaro (1983)", "Masoom (1983)", "Sparsh (1980)", "Ijaazat (1987)", "Namak Halaal (1982)", "Khubsoorat (1980)", "Saath Saath (1982)", "Arth (1982)", "Aitbaar (1985)", "Thodisi Bewafaii (1980)", "Ghar (1978)", "Bemisal (1982)", "Ek Duuje Ke Liye (1981)", "Kaamchor (1982)", "Chashme Buddoor (1981)", "Mera Gaon Mera Desh (1971)", "Do Aur Do Paanch (1980)", "Khiladi (1992)", "Baazigar (1993)", "Gupt (1997)", "Judaai (1997)", "Khoon Bhari Maang (1988)", "Tridev (1989)", "Tezaab (1988)", "Ram Lakhan (1989)", "Ghar Ho To Aisa (1990)"]
+};
+const LABELS = { easy: "Easy", medium: "Medium", all: "All" };
+const KEY = "bollywood-draw-v1";
+
+let state = load();
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.used) { if (!['easy','medium','all'].includes(s.level)) s.level = 'easy'; return s; } } catch (e) {}
+  return { level: "easy", used: [], current: null };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+const $ = id => document.getElementById(id);
+const card = $("card");
+
+function pool() {
+  const list = state.level === "all" ? [].concat(MOVIES.easy, MOVIES.medium) : MOVIES[state.level];
+  return list;
+}
+function remaining() { return pool().filter(m => !state.used.includes(m)); }
+
+function draw() {
+  const left = remaining();
+  if (!left.length) { state.current = null; return; }
+  state.current = left[Math.floor(Math.random() * left.length)];
+  state.used.push(state.current);   // marked used the moment it is drawn, so a refresh can't repeat it
+  save();
+}
+
+function render(animate) {
+  const total = pool().length, left = remaining().length;
+  const flipped = card.classList.contains("flipped");
+  document.querySelectorAll("#levels button").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.level === state.level)));
+
+  if (!state.current) {
+    card.classList.remove("flipped");
+    $("hint").textContent = "All movies drawn";
+    $("next").disabled = true;
+    $("count").textContent = `You have seen all ${total} movies in this level.`;
+  } else {
+    $("title").textContent = state.current;
+    $("hint").textContent = "Tap to reveal";
+    $("next").disabled = false;
+    $("count").textContent = `${total - left} of ${total} drawn, ${left} left`;
+  }
+  card.setAttribute("aria-label", flipped ? state.current : "Reveal movie");
+}
+
+function nextMovie() {
+  const wasOpen = card.classList.contains("flipped");
+  card.classList.remove("flipped");
+  // wait for the card to turn face-down so the next title is never visible
+  setTimeout(() => { draw(); render(); }, wasOpen ? 700 : 0);
+}
+
+card.addEventListener("click", () => {
+  if (!state.current) return;
+  card.classList.toggle("flipped");
+  card.setAttribute("aria-label", card.classList.contains("flipped") ? state.current : "Reveal movie");
+});
+$("next").addEventListener("click", nextMovie);
+$("reset").addEventListener("click", () => {
+  if (!confirm("Start over? All movies will be available again.")) return;
+  state.used = []; state.current = null; save();
+  card.classList.remove("flipped");
+  setTimeout(() => { draw(); render(); }, 0);
+});
+
+const levelsEl = $("levels");
+Object.keys(LABELS).forEach(k => {
+  const b = document.createElement("button");
+  b.textContent = LABELS[k]; b.dataset.level = k;
+  b.addEventListener("click", () => {
+    if (state.level === k) return;
+    state.level = k;
+    card.classList.remove("flipped");
+    // keep the pending card only if it belongs to the new level
+    if (!state.current || !pool().includes(state.current)) state.current = null;
+    if (!state.current) draw();
+    save(); render();
+  });
+  levelsEl.appendChild(b);
+});
+
+if (!state.current || !pool().includes(state.current)) draw();
+render();
+</script>
+</body>
+</html>
